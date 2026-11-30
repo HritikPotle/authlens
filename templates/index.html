@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuthLens - Email authentication analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef1f5;--card:#fff;--ink:#14213d;--muted:#5b6678;--line:#d9dfe8;--brand:#2b4acb;
+--good:#1b8a5a;--good-bg:#e3f4ec;--warn:#b86e00;--warn-bg:#fcf0dc;--bad:#c2362b;--bad-bg:#fbe5e2;--none:#5b6678;--none-bg:#e8ecf2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:2rem 1.25rem 4.5rem}
+.wrap{max-width:1040px;margin:0 auto}
+h1{margin:0;font-size:2rem;letter-spacing:-.02em}
+header p{margin:.4rem 0 0;color:#b9c3d9;max-width:60ch}
+main{max-width:1040px;margin:-3rem auto 3rem;padding:0 1.25rem;display:grid;gap:1.25rem;grid-template-columns:1fr 1fr;align-items:start}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.4rem}
+h2{font-size:1.05rem;margin:0 0 .8rem}
+textarea{width:100%;height:290px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:.8rem;
+font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--ink);background:#f8fafc}
+textarea:focus,button:focus-visible{outline:3px solid #9db0ff;outline-offset:1px}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
+button{font:600 .95rem "IBM Plex Sans",sans-serif;border-radius:9px;padding:.65rem 1.1rem;cursor:pointer}
+.primary{background:var(--brand);color:#fff;border:0}
+.primary:hover{background:#1f38a6}
+.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.ghost:hover{background:var(--paper)}
+.hint{color:var(--muted);font-size:.85rem;margin:.8rem 0 0}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:.8rem 1rem;font-weight:600}
+.empty{color:var(--muted);text-align:center;padding:2.5rem 1rem}
+.score{display:flex;align-items:center;gap:1.4rem;margin-bottom:1.2rem}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .track{stroke:var(--line)}
+.ring .bar{stroke-linecap:round;transition:stroke-dashoffset 1s ease-out}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:2.1rem;letter-spacing:-.03em}
+.ring small{display:block;font-size:.75rem;font-weight:400;color:var(--muted);margin-top:-.4rem;text-align:center}
+.verdict{display:inline-block;padding:.25rem .8rem;border-radius:999px;font-weight:700;font-size:.9rem}
+.trusted{--c:var(--good);--bg:var(--good-bg)}.suspicious{--c:var(--warn);--bg:var(--warn-bg)}.likely-spoofed{--c:var(--bad);--bg:var(--bad-bg)}
+.verdict{color:var(--c);background:var(--bg)}.ring .bar{stroke:var(--c)}
+.meta{margin:.5rem 0 0;color:var(--muted);font-size:.9rem}
+.meta b{color:var(--ink)}
+.chain{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:1.2rem}
+.chk{border-radius:10px;padding:.7rem .8rem;border:1px solid var(--line);border-top-width:4px}
+.chk strong{display:block}
+.chk span{font-size:.85rem}
+.pass{border-top-color:var(--good);background:var(--good-bg)}.pass em{color:var(--good)}
+.fail,.softfail{border-top-color:var(--bad);background:var(--bad-bg)}.fail em,.softfail em{color:var(--bad)}
+.none{border-top-color:var(--none);background:var(--none-bg)}.none em{color:var(--none)}
+.chk em{font-style:normal;font-weight:700}
+ul{margin:.4rem 0 0;padding-left:1.1rem}li{margin:.25rem 0}
+@media(prefers-reduced-motion:reduce){.ring .bar{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>AuthLens</h1>
+<p>Paste an email's raw header to see whether SPF, DKIM and DMARC verify the sender, and how far to trust it.</p>
+</div></header>
+
+<main>
+<section class="card">
+<h2>Raw email header</h2>
+<form method="post">
+<textarea id="header" name="header" spellcheck="false" placeholder="Delivered-To: ...&#10;Authentication-Results: ...&#10;From: ...">{{ raw }}</textarea>
+<div class="row">
+<button class="primary" type="submit">Analyze header</button>
+<button class="ghost" type="button" onclick="fill('spoofed')">Load spoofed sample</button>
+<button class="ghost" type="button" onclick="fill('legit')">Load legit sample</button>
+</div>
+<p class="hint">In Gmail: open the email, click the three dots on it, choose Show original, then Copy to clipboard.</p>
+</form>
+</section>
+
+<section class="card" aria-live="polite">
+<h2>Result</h2>
+{% if error %}
+<div class="err">{{ error }}</div>
+{% elif r %}
+{% set tone = r.verdict|lower|replace(' ','-') %}
+<div class="score {{ tone }}">
+<div class="ring">
+<svg width="132" height="132" viewBox="0 0 132 132" fill="none" stroke-width="12">
+<circle class="track" cx="66" cy="66" r="54"/>
+<circle class="bar" id="bar" cx="66" cy="66" r="54" stroke-dasharray="339.3" stroke-dashoffset="339.3" data-score="{{ r.score }}"/>
+</svg>
+<b>{{ r.score }}</b>
+</div>
+<div>
+<span class="verdict">{{ r.verdict }}</span>
+<p class="meta">From <b>{{ r.from_domain }}</b><br>Return-Path {{ r.return_path_domain or 'not found' }}<br>{{ r.hops }} server hop{{ '' if r.hops == 1 else 's' }}</p>
+</div>
+</div>
+<div class="chain">
+{% for p in ['spf','dkim','dmarc'] %}
+<div class="chk {{ r.results[p] }}">
+<strong>{{ p|upper }}</strong>
+<em>{{ r.results[p] }}</em><br>
+<span>{% if p == 'dmarc' %}Policy check{% elif r.aligned[p] %}Matches From{% else %}Does not match From{% endif %}</span>
+</div>
+{% endfor %}
+</div>
+<h2>Findings</h2>
+<ul>{% for f in r.findings %}<li>{{ f }}</li>{% endfor %}</ul>
+{% else %}
+<div class="empty">Your analysis will appear here. Load a sample to try it.</div>
+{% endif %}
+</section>
+</main>
+
+<script>
+const SAMPLES={
+spoofed:`Return-Path: <bounce@evil-mailer.net>
+Received: from mail.evil-mailer.net (203.0.113.9) by mx.example.com; Mon, 30 Nov 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=fail smtp.mailfrom=evil-mailer.net; dkim=none; dmarc=fail header.from=mybank.com
+From: "MyBank Support" <support@mybank.com>
+Reply-To: <collect@evil-mailer.net>
+Subject: Verify your account now`,
+legit:`Return-Path: <news@mybank.com>
+Received: from mail.mybank.com (198.51.100.4) by mx.example.com; Mon, 30 Nov 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=mybank.com; dkim=pass header.d=mybank.com; dmarc=pass header.from=mybank.com
+DKIM-Signature: v=1; a=rsa-sha256; d=mybank.com; s=sel1; b=abc
+From: MyBank <news@mybank.com>
+Subject: Your statement`};
+function fill(k){document.getElementById('header').value=SAMPLES[k]}
+const bar=document.getElementById('bar');
+if(bar){requestAnimationFrame(()=>{bar.style.strokeDashoffset=339.3*(1-bar.dataset.score/100)})}
+</script>
+</body>
+</html>

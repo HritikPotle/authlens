@@ -1,0 +1,6 @@
+Return-Path: <bounce@evil-mailer.net>
+Received: from mail.evil-mailer.net (203.0.113.9) by mx.example.com; Mon, 30 Nov 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=fail smtp.mailfrom=evil-mailer.net; dkim=none; dmarc=fail header.from=mybank.com
+From: "MyBank Support" <support@mybank.com>
+Reply-To: <collect@evil-mailer.net>
+Subject: Verify your account now

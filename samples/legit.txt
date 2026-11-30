@@ -1,0 +1,6 @@
+Return-Path: <news@mybank.com>
+Received: from mail.mybank.com (198.51.100.4) by mx.example.com; Mon, 30 Nov 2026 10:00:00 +0000
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=mybank.com; dkim=pass header.d=mybank.com; dmarc=pass header.from=mybank.com
+DKIM-Signature: v=1; a=rsa-sha256; d=mybank.com; s=sel1; b=abc
+From: MyBank <news@mybank.com>
+Subject: Your statement
